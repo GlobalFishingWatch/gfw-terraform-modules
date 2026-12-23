@@ -24,3 +24,41 @@ run "basic_branch_trigger_creation_plan" {
     error_message = "Expected trigger name to be 'my-app-repo-my-branch'."
   }
 }
+
+run "cache_is_disabled_by_default" {
+  command = plan
+
+  assert {
+    condition     = !contains(google_cloudbuild_trigger.trigger.build[0].step[3].args, "--cache-from")
+    error_message = "Expected no cache flags by default."
+  }
+}
+
+run "cache_enabled_adds_registry_cache_flags" {
+  command = plan
+
+  variables {
+    cache_enabled = true
+  }
+
+  assert {
+    condition = contains(
+      google_cloudbuild_trigger.trigger.build[0].step[3].args,
+      "type=registry,ref=us-central1-docker.pkg.dev/mock-infra-project/my-docker-registry/my-app-repo-cache:buildcache"
+    )
+    error_message = "Expected the build to read from the registry cache."
+  }
+
+  assert {
+    condition = contains(
+      google_cloudbuild_trigger.trigger.build[0].step[3].args,
+      "type=registry,ref=us-central1-docker.pkg.dev/mock-infra-project/my-docker-registry/my-app-repo-cache:buildcache,mode=max,image-manifest=true,oci-mediatypes=true"
+    )
+    error_message = "Expected the build to write to the registry cache."
+  }
+
+  assert {
+    condition     = google_cloudbuild_trigger.trigger.build[0].step[3].args[length(google_cloudbuild_trigger.trigger.build[0].step[3].args) - 1] == "."
+    error_message = "Expected the build context to stay the last argument."
+  }
+}

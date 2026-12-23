@@ -9,6 +9,11 @@ locals {
   monorepo_tag                = (var.tag != null && strcontains(var.tag, "@")) ? "$${TAG_NAME#*@}" : ""
   image_name                  = "${var.registry_location}-docker.pkg.dev/${var.infra_project}/${var.registry_artifact}/${var.repo_name}${local.monorepo_suffix}"
   tag_name                    = var.tag == null ? "$BRANCH_NAME" : (strcontains(var.tag, "@") ? local.monorepo_tag : "$TAG_NAME")
+  cache_ref                   = "${local.image_name}-cache:buildcache"
+  cache_args = var.cache_enabled ? [
+    "--cache-from", "type=registry,ref=${local.cache_ref}",
+    "--cache-to", "type=registry,ref=${local.cache_ref},mode=max,image-manifest=true,oci-mediatypes=true",
+  ] : []
 }
 
 output "trigger_id" {
@@ -80,15 +85,18 @@ resource "google_cloudbuild_trigger" "trigger" {
     step {
       id   = "build-image"
       name = var.docker_builder_image
-      args = [
-        "buildx", "build",
-        "--platform", "$_PLATFORM",
-        "-t", "$_IMAGE_NAME:$_TAG_NAME",
-        "-f", "$_DOCKERFILE_PATH",
-        "--target", "prod",
-        "--push",
-        "."
-      ]
+      args = concat(
+        [
+          "buildx", "build",
+          "--platform", "$_PLATFORM",
+          "-t", "$_IMAGE_NAME:$_TAG_NAME",
+          "-f", "$_DOCKERFILE_PATH",
+          "--target", "prod",
+          "--push",
+        ],
+        local.cache_args,
+        ["."],
+      )
     }
 
     dynamic "step" {
