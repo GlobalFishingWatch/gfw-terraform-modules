@@ -56,6 +56,15 @@ variable "docker_builder_image" {
   default     = "gcr.io/cloud-builders/docker:24.0.9"
 }
 
+variable "cache_enabled" {
+  description = <<-EOT
+    Whether to reuse Docker layers between builds with a registry cache.
+    The cache is stored in the same Artifact Registry repository, as "<image_name>-cache:buildcache".
+  EOT
+  type        = bool
+  default     = false
+}
+
 variable "branch" {
   description = "Branch to trigger on."
   type        = string
